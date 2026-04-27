@@ -1,0 +1,66 @@
+# PinchBench runner image.
+# Build with:
+#   docker build -t pinchbench-runner -f skill/Dockerfile.benchmark skill
+#
+# node:22-trixie is required by @googleworkspace/cli because gws needs
+# glibc 2.39+. Keep the public image name pinchbench-runner.
+
+FROM node:22-trixie
+
+LABEL org.opencontainers.image.source="https://github.com/pinchbench/skill"
+LABEL org.opencontainers.image.description="PinchBench benchmark runner: OpenClaw, uv, gws, gh, Playwright, PDF/data stack"
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-venv \
+    git \
+    curl \
+    jq \
+    ca-certificates \
+    wget \
+    gnupg \
+    poppler-utils \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+      | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg \
+  && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg \
+  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+      > /etc/apt/sources.list.d/github-cli.list \
+  && apt-get update \
+  && apt-get install -y --no-install-recommends gh \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m pip install --no-cache-dir --break-system-packages \
+    pandas \
+    openpyxl \
+    xlrd \
+    pypdf \
+    pdfminer.six \
+    pytest \
+    pytest-cov \
+    xlsx2csv \
+    yt-dlp \
+    youtube-transcript-api==0.6.3
+
+RUN python3 -m pip install --no-cache-dir --break-system-packages "playwright>=1.49.0" \
+  && python3 -m playwright install --with-deps chromium
+
+RUN npm install -g openclaw @googleworkspace/cli @juppytt/fws
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:/usr/local/bin:$PATH"
+
+RUN command -v gws && gws --help >/dev/null \
+  && command -v gh && gh --version \
+  && command -v fws && fws --help >/dev/null
+
+WORKDIR /workspace
+RUN mkdir -p /root/.openclaw
+
+ENTRYPOINT ["/bin/bash", "-c"]
+CMD ["openclaw --version && echo 'Ready for benchmarks'"]

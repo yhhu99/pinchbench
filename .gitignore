@@ -1,0 +1,22 @@
+# Local/editor noise
+.DS_Store
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+node_modules/
+
+# Benchmark outputs
+pb-results/
+results/
+skill/results/
+skill/benchmark.log
+
+# Local secrets/config
+.env
+.env.*
+*.pem
+*.key
